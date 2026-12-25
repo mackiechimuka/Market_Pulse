@@ -13,13 +13,35 @@ public class DevelopmentEmailSender : IEmailSender
 
     public Task SendVerificationEmailAsync(
         string email,
-        string verificationToken)
+        string verificationUrl)
     {
         _logger.LogInformation(
-            "Development email verification token generated for {Email}. Token: {Token}",
+            "Development email verification link generated for {Email}. Link: {VerificationUrl}",
             email,
-            verificationToken);
+            verificationUrl);
 
+        return Task.CompletedTask;
+    }
+
+    public Task SendOrganizationInvitationAsync(
+        string email,
+        string organizationName,
+        string invitationUrl)
+    {
+        _logger.LogInformation(
+            "Development organization invitation generated for {Email} to {Organization}. Token: {Token}",
+            email,
+            organizationName,
+            invitationUrl);
+        return Task.CompletedTask;
+    }
+
+    public Task SendPasswordRecoveryAsync(string email, string recoveryUrl)
+    {
+        _logger.LogInformation(
+            "Development password recovery link generated for {Email}. Link: {RecoveryUrl}",
+            email,
+            recoveryUrl);
         return Task.CompletedTask;
     }
 }

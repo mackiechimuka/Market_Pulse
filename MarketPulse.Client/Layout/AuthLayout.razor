@@ -1,0 +1,83 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<main class="auth-shell">
+    <div class="auth-card">
+        <aside class="auth-hero @(IsRegister ? "auth-hero--signup" : "auth-hero--login")">
+            <a class="auth-brand auth-brand--hero" href="/" aria-label="MarketPulse home">
+                <span class="mp-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>MarketPulse</span>
+            </a>
+
+            <div class="auth-hero-copy">
+                @if (IsRegister)
+                {
+                    <h1>Create your<br />MarketPulse <em>account</em></h1>
+                    <p>Start managing your marketing campaigns, analytics and team — all in one place.</p>
+                }
+                else
+                {
+                    <h1>Turn your marketing<br />data into <em>decisions.</em></h1>
+                    <p>Manage campaigns, analytics, reporting, and more from one place.</p>
+                }
+            </div>
+
+            <div class="auth-dashboard" aria-label="Illustration of a marketing analytics dashboard">
+                <div class="dashboard-window">
+                    <div class="dashboard-top"><span></span><span></span><span></span><b>Performance overview</b></div>
+                    <div class="dashboard-content">
+                        <div class="dashboard-chart">
+                            <div class="chart-label">Campaign performance</div>
+                            <div class="chart-columns"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                            <svg viewBox="0 0 420 130" role="presentation" preserveAspectRatio="none">
+                                <path d="M4 105 C35 95 45 91 67 99 S112 83 137 88 S168 51 194 67 S237 73 256 50 S298 64 316 39 S365 48 382 20 S402 22 416 8" />
+                            </svg>
+                        </div>
+                        <div class="dashboard-side">
+                            <div class="donut-chart"><span></span></div>
+                            <div class="dashboard-legend"><i></i><i></i><i></i></div>
+                        </div>
+                    </div>
+                    <div class="dashboard-footer"><span>Overview</span><span>Channels</span><span>Reports</span><span>•••</span></div>
+                </div>
+                @if (!IsRegister)
+                {
+                    <div class="float-stat"><small>Total Campaigns</small><strong>12</strong><span>↗ 18%</span></div>
+                    <div class="float-menu"><span><b>▥</b> Analytics</span><span><b>◈</b> Marketing</span><span><b>▣</b> Reporting</span><span><b>◉</b> Tenancy</span></div>
+                }
+                else
+                {
+                    <div class="float-grow"><span>▦</span><b>Grow your<br />business</b></div>
+                }
+            </div>
+
+            @if (IsRegister)
+            {
+                <ul class="auth-benefits">
+                    <li><span>↗</span><p><b>Track performance</b><br />with real-time analytics</p></li>
+                    <li><span>♧</span><p><b>Collaborate with your team</b><br />and manage your campaigns</p></li>
+                    <li><span>⌁</span><p><b>Get insights with AI-powered</b><br />reports</p></li>
+                </ul>
+            }
+
+            <p class="auth-copyright">© @DateTime.UtcNow.Year MarketPulse</p>
+        </aside>
+
+        <section class="auth-form-panel">
+            <div class="auth-form-content">
+                <a class="auth-brand auth-brand--form" href="/" aria-label="MarketPulse home">
+                    <span class="mp-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span>MarketPulse</span>
+                </a>
+                @Body
+            </div>
+        </section>
+    </div>
+</main>
+
+@code {
+    private bool IsRegister => Navigation.ToBaseRelativePath(Navigation.Uri)
+        .Split('?', '#')[0]
+        .Trim('/')
+        .Equals("register", StringComparison.OrdinalIgnoreCase);
+}

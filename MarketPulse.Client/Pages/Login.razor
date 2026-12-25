@@ -1,0 +1,124 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in | MarketPulse</PageTitle>
+
+<section class="auth-form-screen" aria-labelledby="login-title">
+    <header class="auth-heading">
+        <h1 id="login-title">Welcome back</h1>
+        <p>Sign in to your MarketPulse account.</p>
+    </header>
+    @if (External == "success") { <div role="status" class="auth-success">Signed in successfully.</div> }
+    else if (External == "account-conflict") { <div role="alert" class="auth-alert">An account already exists for this email. Sign in first, then connect the provider from Sign-in methods.</div> }
+    else if (External == "unverified-email") { <div role="alert" class="auth-alert">The provider did not confirm a verified email address.</div> }
+    else if (External == "failed") { <div role="alert" class="auth-alert">External sign-in could not be completed. Try again.</div> }
+    @if (PasswordUpdated == "updated") { <div role="status" class="auth-success">Password updated. Sign in with your new password.</div> }
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div role="alert" class="auth-alert">@ErrorMessage</div>
+    }
+
+    <div class="auth-socials">
+        @if (Providers?.Google == true)
+        {
+            <a class="auth-social-button" href="@AuthService.ExternalLoginUrl("google")"><span class="google-g" aria-hidden="true">G</span>Continue with Google</a>
+        }
+        else
+        {
+            <button type="button" class="auth-social-button" disabled title="Google sign-in is not configured">
+                <span class="google-g" aria-hidden="true">G</span>Continue with Google
+            </button>
+        }
+        @if (Providers?.Microsoft == true)
+        {
+            <a class="auth-social-button" href="@AuthService.ExternalLoginUrl("microsoft")"><span class="microsoft-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continue with Microsoft</a>
+        }
+        else
+        {
+            <button type="button" class="auth-social-button" disabled title="Microsoft sign-in is not configured">
+                <span class="microsoft-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continue with Microsoft
+            </button>
+        }
+    </div>
+
+    <div class="auth-divider"><span></span><b>OR</b><span></span></div>
+
+    <form class="auth-form" @onsubmit="HandleLoginAsync" @onsubmit:preventDefault>
+        <div class="auth-field">
+            <label for="email">Email address</label>
+            <div class="auth-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+                <input id="email" type="email" autocomplete="username" required @bind="Email" placeholder="you@company.com" />
+            </div>
+        </div>
+        <div class="auth-field">
+            <div class="auth-label-row"><label for="password">Password</label><a class="auth-text-button" href="/forgot-password">Forgot password?</a></div>
+            <div class="auth-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+                <input id="password" type="@(ShowPassword ? "text" : "password")" autocomplete="current-password" required @bind="Password" placeholder="Enter your password" />
+                <button type="button" class="auth-password-toggle" aria-label="@(ShowPassword ? "Hide password" : "Show password")" @onclick="() => ShowPassword = !ShowPassword">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <label class="auth-check"><input type="checkbox" @bind="RememberMe" /><span>Remember me</span></label>
+        <button class="auth-primary-button" type="submit" disabled="@IsSubmitting">@(IsSubmitting ? "Signing in..." : "Sign in")</button>
+    </form>
+
+    <p class="auth-switch">Don't have an account? <a href="/register">Create one</a></p>
+</section>
+
+@code {
+    private string Email { get; set; } = string.Empty;
+    private string Password { get; set; } = string.Empty;
+    private bool RememberMe { get; set; }
+    private bool ShowPassword { get; set; }
+    private bool IsSubmitting { get; set; }
+    private string? ErrorMessage { get; set; }
+    private ExternalProvidersResponse? Providers { get; set; }
+    [SupplyParameterFromQuery(Name = "external")]
+    public string? External { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "password")]
+    public string? PasswordUpdated { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { Providers = await AuthService.GetExternalProvidersAsync(); }
+        catch (HttpRequestException) { Providers = new(false, false); }
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        if (IsSubmitting) return;
+        IsSubmitting = true;
+        ErrorMessage = null;
+        try
+        {
+            if (await AuthService.LoginAsync(Email.Trim(), Password, RememberMe))
+                Navigation.NavigateTo(IsSafeReturnUrl(ReturnUrl) ? ReturnUrl! : "/");
+            else
+                ErrorMessage = "Sign-in failed. Check your email and password, and make sure your email is verified.";
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "We couldn't connect to MarketPulse. Check that the API is running and try again.";
+        }
+        finally { IsSubmitting = false; }
+    }
+
+    private static bool IsSafeReturnUrl(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && path.StartsWith('/') &&
+        !path.StartsWith("//", StringComparison.Ordinal) &&
+        !path.StartsWith("/\\", StringComparison.Ordinal) &&
+        Uri.TryCreate(new Uri("https://localhost"), path, out var destination) &&
+        destination.Scheme == Uri.UriSchemeHttps &&
+        string.Equals(destination.Host, "localhost", StringComparison.OrdinalIgnoreCase);
+}

@@ -73,19 +73,23 @@ The hosts file requires administrator privileges to edit.
 
 #### Start the API
 
-Run the API using the HTTP launch profile:
+For sign-in and refresh-cookie development, run the API using the HTTPS launch profile:
 
 ```powershell
-dotnet run --project .\MarketPulse.Api --launch-profile http
+dotnet run --project .\MarketPulse.Api --launch-profile https
 ```
 
 The API runs on:
 
-`http://localhost:5182`
+`https://localhost:7027`
 
 #### Test tenant subdomains
 
-Use the tenant hostname when making requests:
+For tenant-resolution checks without browser authentication, use the API HTTP profile. Start it first, then run the checks in another terminal:
+
+```powershell
+dotnet run --project .\MarketPulse.Api --launch-profile http
+```
 
 ```powershell
 curl.exe -i http://acme.marketpulse.com:5182/
@@ -138,3 +142,9 @@ The following rules are accepted for the Sprint 1 data foundation:
 The Sprint 1 implementation has been manually verified using separate
 Acme and ZimTech campaigns. Each tenant could only retrieve its own
 campaign records.
+
+## Sprint 2 — Identity and authentication
+
+Sprint 2 identity behavior, provider configuration, tenant authorization,
+email delivery, and the additive database migration are documented in
+[docs/identity-architecture.md](docs/identity-architecture.md).

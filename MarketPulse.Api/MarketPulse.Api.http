@@ -1,4 +1,4 @@
-@MarketPulse.Api_HostAddress = http://localhost:5182
+@MarketPulse.Api_HostAddress = https://localhost:7027
 
 GET {{MarketPulse.Api_HostAddress}}/weatherforecast/
 Accept: application/json

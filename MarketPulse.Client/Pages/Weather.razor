@@ -1,13 +1,19 @@
-﻿@page "/weather"
-@inject HttpClient Http
+@page "/weather"
+@attribute [Authorize]
+@using MarketPulse.Client.Services
+@inject ApiClient ApiClient
 
 <PageTitle>Weather</PageTitle>
 
 <h1>Weather</h1>
 
-<p>This component demonstrates fetching data from the server.</p>
+<p>This protected page loads its forecasts from the API.</p>
 
-@if (forecasts == null)
+@if (!string.IsNullOrWhiteSpace(ErrorMessage))
+{
+    <p role="alert" class="text-danger">@ErrorMessage</p>
+}
+else if (forecasts is null)
 {
     <p><em>Loading...</em></p>
 }
@@ -38,10 +44,19 @@ else
 
 @code {
     private WeatherForecast[]? forecasts;
+    private string? ErrorMessage;
 
     protected override async Task OnInitializedAsync()
     {
-        forecasts = await Http.GetFromJsonAsync<WeatherForecast[]>("sample-data/weather.json");
+        try
+        {
+            forecasts = await ApiClient.Http
+                .GetFromJsonAsync<WeatherForecast[]>("WeatherForecast");
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "The forecast could not be loaded. Please try again.";
+        }
     }
 
     public class WeatherForecast

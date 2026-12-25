@@ -1,0 +1,162 @@
+@page "/verify-email"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+@inject IWebAssemblyHostEnvironment HostEnvironment
+@inject NavigationManager Navigation
+
+<PageTitle>Verify email | MarketPulse</PageTitle>
+
+<div>
+    <div class="mb-8">
+        <p class="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">One last step</p>
+        <h2 class="mb-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Verify your email</h2>
+        <p class="text-sm leading-6 text-slate-500 sm:text-base">
+            Enter the verification token to activate your MarketPulse account.
+        </p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(StatusMessage))
+    {
+        <div role="status" class="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            @StatusMessage
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            @ErrorMessage
+        </div>
+    }
+
+    @if (HostEnvironment.IsDevelopment())
+    {
+        <p class="mb-5 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+            In local development, find the token in the API console output.
+        </p>
+    }
+
+    @if (!EmailVerified)
+    {
+        <form class="space-y-4" @onsubmit="HandleVerifyAsync" @onsubmit:preventDefault>
+            <div>
+                <label for="token" class="mb-2 block text-sm font-semibold text-slate-700">Verification token</label>
+                <textarea id="token" required @bind="Token" rows="3"
+                          class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-mono text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"></textarea>
+            </div>
+            <button type="submit" disabled="@IsSubmitting"
+                    class="flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3.5 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+                @(IsSubmitting ? "Verifying..." : "Verify email")
+            </button>
+        </form>
+
+        <div class="my-7 border-t border-slate-200"></div>
+
+        <form class="space-y-4" @onsubmit="HandleResendAsync" @onsubmit:preventDefault>
+            <div>
+                <label for="email" class="mb-2 block text-sm font-semibold text-slate-700">Need a new token? Enter your email</label>
+                <input id="email" type="email" autocomplete="email" required @bind="Email"
+                       class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                       placeholder="you@company.com" />
+            </div>
+            <button type="submit" disabled="@IsSubmitting"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">
+                Send another verification token
+            </button>
+        </form>
+    }
+    else
+    {
+        <a href="/login" class="mt-6 inline-flex w-full justify-center rounded-xl bg-blue-600 px-4 py-3.5 font-semibold text-white hover:bg-blue-700">
+            Continue to sign in
+        </a>
+    }
+
+    @if (!EmailVerified)
+    {
+        <p class="mt-8 text-center text-sm text-slate-500">
+            Already verified?
+            <a href="/login" class="font-semibold text-blue-600 hover:text-blue-700">Sign in</a>
+        </p>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "token")]
+    public string? TokenFromLink { get; set; }
+    private string? SubmittedLinkToken;
+    private string Token { get; set; } = string.Empty;
+    private string Email { get; set; } = string.Empty;
+    private string? ErrorMessage { get; set; }
+    private string? StatusMessage { get; set; }
+    private bool IsSubmitting { get; set; }
+    private bool EmailVerified { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(TokenFromLink) && SubmittedLinkToken != TokenFromLink)
+        {
+            SubmittedLinkToken = TokenFromLink;
+            Token = TokenFromLink;
+            await HandleVerifyAsync();
+        }
+    }
+
+    private async Task HandleVerifyAsync()
+    {
+        if (IsSubmitting)
+            return;
+
+        IsSubmitting = true;
+        ErrorMessage = null;
+        StatusMessage = null;
+
+        try
+        {
+            var result = await AuthService.ConfirmEmailAsync(Token.Trim());
+            EmailVerified = result.Success;
+
+            if (result.Success)
+            {
+                StatusMessage = result.Message;
+                Navigation.NavigateTo("/verify-email?verified=1", replace: true);
+            }
+            else
+                ErrorMessage = result.Message;
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "We couldn't connect to MarketPulse. Check that the API is running and try again.";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private async Task HandleResendAsync()
+    {
+        if (IsSubmitting)
+            return;
+
+        IsSubmitting = true;
+        ErrorMessage = null;
+        StatusMessage = null;
+
+        try
+        {
+            var result = await AuthService.RequestEmailVerificationAsync(Email.Trim());
+            StatusMessage = result.Message;
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "We couldn't connect to MarketPulse. Check that the API is running and try again.";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+}

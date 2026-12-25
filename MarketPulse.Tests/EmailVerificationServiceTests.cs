@@ -196,14 +196,32 @@ public async Task VerifyEmailAsync_ShouldRejectExpiredToken()
 {
     public string? LastEmail { get; private set; }
     public string? LastToken { get; private set; }
+    public string? LastVerificationUrl { get; private set; }
+    public string? LastInvitationUrl { get; private set; }
+    public string? LastRecoveryUrl { get; private set; }
 
     public Task SendVerificationEmailAsync(
         string email,
-        string verificationToken)
+        string verificationUrl)
     {
         LastEmail = email;
-        LastToken = verificationToken;
+        LastVerificationUrl = verificationUrl;
+        LastToken = verificationUrl;
 
+        return Task.CompletedTask;
+    }
+
+    public Task SendOrganizationInvitationAsync(string email, string organizationName, string invitationUrl)
+    {
+        LastEmail = email;
+        LastInvitationUrl = invitationUrl;
+        return Task.CompletedTask;
+    }
+
+    public Task SendPasswordRecoveryAsync(string email, string recoveryUrl)
+    {
+        LastEmail = email;
+        LastRecoveryUrl = recoveryUrl;
         return Task.CompletedTask;
     }
 }

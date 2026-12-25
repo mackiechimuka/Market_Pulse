@@ -1,0 +1,42 @@
+@using System.Reflection
+@using Microsoft.AspNetCore.Authorization
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+@implements IDisposable
+
+@if (!AuthService.IsSessionInitialized)
+{
+    <p class="p-4 text-slate-600">Checking your session...</p>
+}
+else if (RequiresAuthentication && !AuthService.IsAuthenticated)
+{
+    <RedirectToLogin />
+}
+else
+{
+    <RouteView RouteData="@RouteData" DefaultLayout="@DefaultLayout" />
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RouteData RouteData { get; set; } = default!;
+
+    [Parameter]
+    public Type DefaultLayout { get; set; } = typeof(MainLayout);
+
+    private bool RequiresAuthentication =>
+        Attribute.IsDefined(RouteData.PageType, typeof(AuthorizeAttribute), inherit: true) &&
+        !Attribute.IsDefined(RouteData.PageType, typeof(AllowAnonymousAttribute), inherit: true);
+
+    protected override void OnInitialized()
+    {
+        AuthService.AccessTokenChanged += HandleAccessTokenChanged;
+    }
+
+    private void HandleAccessTokenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        AuthService.AccessTokenChanged -= HandleAccessTokenChanged;
+    }
+}

@@ -1,4 +1,9 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">MarketPulse.Client</a>
         <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
@@ -24,16 +29,87 @@
                 <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
             </NavLink>
         </div>
+        @if (AuthService.IsAuthenticated)
+        {
+            <div class="nav-item px-3"><NavLink class="nav-link" href="team">Team</NavLink></div>
+            <div class="nav-item px-3"><NavLink class="nav-link" href="account-links">Sign-in methods</NavLink></div>
+            @if (AuthService.Organizations.Count > 1)
+            {
+                <div class="nav-item px-3">
+                    <label class="small" for="organization-switcher">Organization</label>
+                    <select id="organization-switcher" class="form-select form-select-sm"
+                            @bind="SelectedOrganizationSlug"
+                            @bind:after="OrganizationChanged">
+                        <option value="">Choose an organization</option>
+                        @foreach (var organization in AuthService.Organizations)
+                        {
+                            <option value="@organization.Slug">@organization.Name (@organization.Role)</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="nav-item px-3">
+                <button class="nav-link btn btn-link" type="button"
+                        disabled="@IsLoggingOut"
+                        @onclick="LogoutAsync">
+                    @(IsLoggingOut ? "Signing out..." : "Sign out")
+                </button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(LogoutError))
+            {
+                <p role="alert" class="px-3 small text-danger">@LogoutError</p>
+            }
+        }
     </nav>
 </div>
 
 @code {
     private bool collapseNavMenu = true;
+    private bool IsLoggingOut;
+    private string? LogoutError;
+    private string? SelectedOrganizationSlug;
 
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    protected override void OnInitialized()
+    {
+        AuthService.AccessTokenChanged += HandleAccessTokenChanged;
+        SelectedOrganizationSlug = AuthService.SelectedOrganizationSlug;
+    }
+
+    private void HandleAccessTokenChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OrganizationChanged() => AuthService.SelectOrganization(SelectedOrganizationSlug);
 
     private void ToggleNavMenu()
     {
         collapseNavMenu = !collapseNavMenu;
+    }
+
+    private async Task LogoutAsync()
+    {
+        if (IsLoggingOut)
+            return;
+
+        IsLoggingOut = true;
+        LogoutError = null;
+
+        try
+        {
+            await AuthService.LogoutAsync();
+            Navigation.NavigateTo("/login", replace: true);
+        }
+        catch (HttpRequestException)
+        {
+            LogoutError = "We couldn't reach the API to end your session. Please try again.";
+        }
+        finally
+        {
+            IsLoggingOut = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        AuthService.AccessTokenChanged -= HandleAccessTokenChanged;
     }
 }

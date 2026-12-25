@@ -1,0 +1,20 @@
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await AuthService.RefreshAsync();
+        }
+        catch (HttpRequestException)
+        {
+            // The API may be unavailable during startup.
+        }
+        finally
+        {
+            AuthService.CompleteSessionInitialization();
+        }
+    }
+}

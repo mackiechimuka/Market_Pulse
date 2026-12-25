@@ -5,5 +5,14 @@ public interface IEmailSender
 {
     Task SendVerificationEmailAsync(
         string email,
-        string verificationToken);
+        string verificationUrl);
+
+    Task SendOrganizationInvitationAsync(
+        string email,
+        string organizationName,
+        string invitationUrl);
+
+    Task SendPasswordRecoveryAsync(
+        string email,
+        string recoveryUrl);
 }

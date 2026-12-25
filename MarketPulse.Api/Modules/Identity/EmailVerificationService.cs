@@ -10,13 +10,23 @@ public class EmailVerificationService : IEmailVerificationService
     private readonly MarketPulseDbContext _dbContext;
 
     private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
 
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(24);
 
     public EmailVerificationService(MarketPulseDbContext dbContext, IEmailSender emailSender)
+        : this(dbContext, emailSender, new ConfigurationBuilder().Build())
+    {
+    }
+
+    public EmailVerificationService(
+        MarketPulseDbContext dbContext,
+        IEmailSender emailSender,
+        IConfiguration configuration)
     {
         _dbContext = dbContext;
         _emailSender = emailSender;
+        _configuration = configuration;
     }
 
     public async Task<string> CreateVerificationTokenAsync(User user)
@@ -63,9 +73,9 @@ public class EmailVerificationService : IEmailVerificationService
 
         _dbContext.EmailVerificationTokens.Add(verificationToken);
         await _dbContext.SaveChangesAsync();
-        await _emailSender.SendVerificationEmailAsync(
-             existingUser.Email,
-         token);
+        var verificationUrl = IdentitySecurity.ClientLink(
+            _configuration, $"/verify-email?token={Uri.EscapeDataString(token)}");
+        await _emailSender.SendVerificationEmailAsync(existingUser.Email, verificationUrl);
 
         return token;
     }
@@ -91,10 +101,22 @@ public class EmailVerificationService : IEmailVerificationService
             return false;
         }
 
+        var now = DateTime.UtcNow;
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        var claimed = await _dbContext.EmailVerificationTokens
+            .Where(candidate => candidate.Id == verificationToken.Id &&
+                                candidate.UsedAtUtc == null &&
+                                candidate.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(
+                candidate => candidate.UsedAtUtc, now));
+        if (claimed != 1)
+            return false;
+
         verificationToken.User.EmailVerified = true;
-        verificationToken.UsedAtUtc = DateTime.UtcNow;
+        verificationToken.UsedAtUtc = now;
 
         await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return true;
     }

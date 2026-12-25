@@ -1,0 +1,76 @@
+@page "/team"
+@attribute [Authorize]
+@using System.Net.Http.Json
+@using MarketPulse.Client.Services
+@inject ApiClient Api
+@inject AuthService Auth
+
+<PageTitle>Team invitations | MarketPulse</PageTitle>
+<section class="p-4">
+    <h1>Team</h1>
+    <p>Invite teammates to the selected organization.</p>
+    @if (Auth.Organizations.Count > 1 && string.IsNullOrWhiteSpace(Auth.SelectedOrganizationSlug))
+    { <p role="status">Choose an organization in the navigation first.</p> }
+    @if (!string.IsNullOrWhiteSpace(Message)) { <p role="@(Failed ? "alert" : "status")">@Message</p> }
+    <form class="d-flex flex-wrap gap-2 mb-4" @onsubmit="InviteAsync" @onsubmit:preventDefault>
+        <input class="form-control" type="email" required @bind="Email" placeholder="teammate@company.com" />
+        <select class="form-select" style="max-width:12rem" @bind="Role"><option>Member</option><option>Admin</option></select>
+        <button class="btn btn-primary" type="submit" disabled="@Busy">Send invitation</button>
+    </form>
+    @if (Loading) { <p>Loading invitations…</p> }
+    else if (Invitations.Count == 0) { <p>No active invitations.</p> }
+    else
+    {
+        <div class="table-responsive"><table class="table"><thead><tr><th>Email</th><th>Role</th><th>Expires</th><th></th></tr></thead><tbody>
+        @foreach (var invitation in Invitations)
+        {
+            <tr><td>@invitation.Email</td><td>@invitation.Role</td><td>@invitation.ExpiresAtUtc.ToLocalTime().ToString("g")</td><td><button class="btn btn-sm btn-outline-danger" @onclick="() => RevokeAsync(invitation.Id)">Revoke</button></td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>
+@code {
+    private List<InvitationSummary> Invitations = [];
+    private string Email = string.Empty;
+    private string Role = "Member";
+    private string? Message;
+    private bool Loading = true, Busy, Failed;
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private async Task LoadAsync()
+    {
+        Loading = true;
+        try
+        {
+            using var response = await Api.Http.GetAsync("api/identity/invitations");
+            if (response.IsSuccessStatusCode)
+                Invitations = await response.Content.ReadFromJsonAsync<List<InvitationSummary>>() ?? [];
+            else { Message = "You need organization administrator access to manage invitations."; Failed = true; }
+        }
+        catch (HttpRequestException) { Message = "Couldn't connect to MarketPulse."; Failed = true; }
+        finally { Loading = false; }
+    }
+    private async Task InviteAsync()
+    {
+        Busy = true; Failed = false; Message = null;
+        try
+        {
+            using var response = await Api.Http.PostAsJsonAsync("api/identity/invitations", new CreateInvitationClientRequest(Email.Trim(), Role));
+            var result = await response.Content.ReadFromJsonAsync<ApiMessageResponse>();
+            Message = result?.Message ?? (response.IsSuccessStatusCode ? "Invitation sent." : "Invitation could not be sent.");
+            Failed = !response.IsSuccessStatusCode;
+            if (!Failed) { Email = string.Empty; await LoadAsync(); }
+        }
+        catch (HttpRequestException) { Message = "Couldn't connect to MarketPulse."; Failed = true; }
+        finally { Busy = false; }
+    }
+    private async Task RevokeAsync(Guid id)
+    {
+        try
+        {
+            using var response = await Api.Http.DeleteAsync($"api/identity/invitations/{id}");
+            if (response.IsSuccessStatusCode) await LoadAsync();
+            else { Message = "Invitation could not be revoked."; Failed = true; }
+        }
+        catch (HttpRequestException) { Message = "Couldn't connect to MarketPulse."; Failed = true; }
+    }
+}

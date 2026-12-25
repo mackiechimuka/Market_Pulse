@@ -1,0 +1,87 @@
+@page "/account-links"
+@attribute [Authorize]
+@using System.Net.Http.Json
+@using MarketPulse.Client.Services
+@inject ApiClient Api
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Connected sign-in methods | MarketPulse</PageTitle>
+<section class="p-4">
+    <h1>Connected sign-in methods</h1>
+    <p>Linking requires signing in with the provider. Accounts are never joined automatically by email.</p>
+    @if (!string.IsNullOrWhiteSpace(Message)) { <p role="@(Failed ? "alert" : "status")">@Message</p> }
+    @if (Loading) { <p>Loading…</p> }
+    else
+    {
+        @foreach (var provider in new[] { ("Google", Providers.Google), ("Microsoft", Providers.Microsoft) })
+        {
+            <div class="d-flex align-items-center gap-3 border-bottom py-3">
+                <strong>@provider.Item1</strong>
+                <span>@(Linked.Contains(provider.Item1) ? "Connected" : "Not connected")</span>
+                @if (Linked.Contains(provider.Item1))
+                {
+                    <button class="btn btn-sm btn-outline-danger" disabled="@(!CanUnlink)" @onclick="() => UnlinkAsync(provider.Item1)">Disconnect</button>
+                }
+                else if (provider.Item2)
+                {
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => LinkAsync(provider.Item1)">Connect</button>
+                }
+                else { <span class="text-muted small">Provider not configured</span> }
+            </div>
+        }
+    }
+</section>
+@code {
+    private ExternalProvidersResponse Providers = new(false, false);
+    private HashSet<string> Linked = new(StringComparer.OrdinalIgnoreCase);
+    private string? Message;
+    private bool Loading = true, Failed, CanUnlink;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Providers = await Auth.GetExternalProvidersAsync();
+            await ReloadLinkedAsync();
+            var query = new Uri(Navigation.Uri).Query;
+            if (query.Contains("linked=1")) Message = "Sign-in method connected.";
+            else if (query.Contains("external=conflict")) { Message = "That provider account is linked to another user or the link expired."; Failed = true; }
+        }
+        catch (HttpRequestException) { Message = "Couldn't load connected sign-in methods."; Failed = true; }
+        finally { Loading = false; }
+    }
+    private async Task LinkAsync(string provider)
+    {
+        try
+        {
+            using var response = await Api.Http.PostAsync($"api/identity/external/{provider.ToLowerInvariant()}/link", null);
+            if (!response.IsSuccessStatusCode) { Message = "This provider could not be linked."; Failed = true; return; }
+            var result = await response.Content.ReadFromJsonAsync<LinkStartResponse>();
+            var apiOrigin = Api.Http.BaseAddress;
+            if (Uri.TryCreate(result?.AuthorizationUrl, UriKind.Absolute, out var url) &&
+                url.Scheme == Uri.UriSchemeHttps && apiOrigin is not null &&
+                string.Equals(url.GetLeftPart(UriPartial.Authority), apiOrigin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+                Navigation.NavigateTo(url.ToString(), forceLoad: true);
+            else { Message = "The provider link was unavailable."; Failed = true; }
+        }
+        catch (HttpRequestException) { Message = "Couldn't reach MarketPulse."; Failed = true; }
+    }
+    private async Task UnlinkAsync(string provider)
+    {
+        try
+        {
+            using var response = await Api.Http.DeleteAsync($"api/identity/external/links/{provider.ToLowerInvariant()}");
+            if (!response.IsSuccessStatusCode) { Message = "Add another sign-in method before disconnecting this one."; Failed = true; return; }
+            await ReloadLinkedAsync(); Message = "Sign-in method disconnected."; Failed = false;
+        }
+        catch (HttpRequestException) { Message = "Couldn't reach MarketPulse."; Failed = true; }
+    }
+    private async Task ReloadLinkedAsync()
+    {
+        var linked = await Api.Http.GetFromJsonAsync<LinkedProvidersResponse>("api/identity/external/linked");
+        Linked = (linked?.Providers ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        CanUnlink = linked?.CanUnlink == true;
+    }
+    private sealed record LinkStartResponse(string AuthorizationUrl);
+    private sealed record LinkedProvidersResponse(List<string> Providers, bool CanUnlink);
+}

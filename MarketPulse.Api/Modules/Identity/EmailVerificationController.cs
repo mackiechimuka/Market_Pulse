@@ -1,11 +1,15 @@
 
 using MarketPulse.Api.Modules.Tenancy;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MarketPulse.Api.Modules.Identity;
 
 [ApiController]
+[EnableRateLimiting("identity")]
+[AllowAnonymous]
 [Route("api/identity/email-verification")]
 public class EmailVerificationController : ControllerBase
 {
@@ -32,7 +36,7 @@ public class EmailVerificationController : ControllerBase
             });
         }
 
-        var normalizedEmail = request.Email.Trim();
+        var normalizedEmail = IdentitySecurity.NormalizeEmail(request.Email);
 
         var user = await _dbContext.Users
             .FirstOrDefaultAsync(x => x.Email == normalizedEmail);

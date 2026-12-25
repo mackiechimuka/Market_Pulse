@@ -1,0 +1,41 @@
+@page "/accept-invitation"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@using MarketPulse.Client.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Accept invitation | MarketPulse</PageTitle>
+<section class="auth-form-screen auth-form-screen--signup" aria-labelledby="invite-title">
+    <header class="auth-heading"><h1 id="invite-title">Join your organization</h1><p>Set up your account to accept this invitation. If you already have an account, sign in first.</p></header>
+    @if (!string.IsNullOrWhiteSpace(Message)) { <div class="@(Succeeded ? "auth-success" : "auth-alert")" role="@(Succeeded ? "status" : "alert")">@Message</div> }
+    @if (!Succeeded)
+    {
+        <form class="auth-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <div class="auth-field"><label for="invite-name">Full name</label><div class="auth-input-wrap"><input id="invite-name" autocomplete="name" maxlength="200" @bind="FullName" /></div></div>
+            <div class="auth-field"><label for="invite-password">Create a password (new accounts)</label><div class="auth-input-wrap"><input id="invite-password" type="password" autocomplete="new-password" minlength="8" @bind="Password" /></div></div>
+            <button class="auth-primary-button" type="submit" disabled="@Busy">@(Busy ? "Accepting..." : "Accept invitation")</button>
+        </form>
+    }
+    <p class="auth-switch">Already have an account? <a href="@LoginUrl">Sign in</a></p>
+</section>
+@code {
+    [SupplyParameterFromQuery(Name="token")] public string? Token { get; set; }
+    private string FullName = string.Empty, Password = string.Empty;
+    private string? Message;
+    private bool Busy, Succeeded;
+    private string LoginUrl => $"/login?returnUrl={Uri.EscapeDataString($"/accept-invitation?token={Token}")}";
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Token)) { Message = "This invitation link is incomplete."; return; }
+        Busy = true;
+        try
+        {
+            var result = await AuthService.AcceptInvitationAsync(Token, FullName, Password);
+            Message = result.Message; Succeeded = result.Success;
+            if (Succeeded && AuthService.IsAuthenticated) Navigation.NavigateTo("/", replace: true);
+        }
+        catch (HttpRequestException) { Message = "We couldn't reach MarketPulse. Try again."; }
+        finally { Busy = false; }
+    }
+}

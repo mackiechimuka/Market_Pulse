@@ -18,6 +18,8 @@ public class Invitation
 
     public DateTime? AcceptedAtUtc { get; set; }
 
+    public DateTime? RevokedAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public Organization Organization { get; set; } = null!;

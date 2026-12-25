@@ -23,6 +23,9 @@ public class MarketPulseDbContext : DbContext
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<ExternalIdentityLinkSession> ExternalIdentityLinkSessions => Set<ExternalIdentityLinkSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,6 +64,10 @@ public class MarketPulseDbContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.FullName)
+                  .IsRequired()
+                  .HasMaxLength(200);
 
             entity.Property(x => x.Email)
                 .IsRequired()
@@ -160,6 +167,8 @@ public class MarketPulseDbContext : DbContext
             entity.Property(x => x.CreatedAtUtc)
                 .IsRequired();
 
+            entity.Property(x => x.RevokedAtUtc);
+
             entity.HasOne(x => x.Organization)
                 .WithMany()
                 .HasForeignKey(x => x.OrganizationId)
@@ -169,6 +178,33 @@ public class MarketPulseDbContext : DbContext
                 .IsUnique();
 
             entity.HasIndex(x => new { x.OrganizationId, x.Email });
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TokenHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.ExpiresAtUtc).IsRequired();
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+            entity.HasIndex(x => x.ExpiresAtUtc);
+        });
+
+        modelBuilder.Entity<ExternalIdentityLinkSession>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Provider).IsRequired().HasMaxLength(32);
+            entity.Property(x => x.TokenHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.ExpiresAtUtc).IsRequired();
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+            entity.HasIndex(x => x.ExpiresAtUtc);
         });
 
         modelBuilder.Entity<EmailVerificationToken>(entity =>
@@ -196,6 +232,32 @@ public class MarketPulseDbContext : DbContext
             entity.HasIndex(x => x.UserId);
         });
 
+        modelBuilder.Entity<RefreshToken>(entity =>
+{
+    entity.HasKey(x => x.Id);
+
+    entity.Property(x => x.TokenHash)
+        .IsRequired()
+        .HasMaxLength(500);
+
+    entity.Property(x => x.ExpiresAtUtc)
+        .IsRequired();
+
+    entity.Property(x => x.CreatedAtUtc)
+        .IsRequired();
+
+    entity.HasOne(x => x.User)
+        .WithMany()
+        .HasForeignKey(x => x.UserId)
+        .OnDelete(DeleteBehavior.Cascade);
+
+    entity.HasIndex(x => x.TokenHash)
+        .IsUnique();
+
+    entity.HasIndex(x => x.UserId);
+    entity.HasIndex(x => x.ExpiresAtUtc);
+});
+
         modelBuilder.Entity<Campaign>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -221,7 +283,6 @@ public class MarketPulseDbContext : DbContext
             entity.HasIndex(x => x.OrganizationId);
 
             entity.HasQueryFilter(x =>
-                !_tenantContext.IsResolved ||
                 x.OrganizationId == _tenantContext.OrganizationId);
         });
     }
